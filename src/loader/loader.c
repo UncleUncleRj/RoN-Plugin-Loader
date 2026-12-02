@@ -15,10 +15,12 @@
 #include "common/identity.h"
 #include "common/version.h"
 
-static int g_safe;  /* this start loads no plugins: the last one never reached the menu */
+static int g_safe;  /* this start loads no plugins: the last one reached neither the menu nor a match */
 static SsClear g_clear = SS_CLEAR_AT_POST_INIT;  /* when the marker goes (final review: not before the
-                                                    menu has drawn, plugin callbacks and hooks included) */
+                                                    menu has drawn, or a match has run a frame, plugin
+                                                    callbacks and hooks included) */
 static int g_cleared;
+static int g_sim_frames;  /* sim_frame calls seen, up to SS_MATCH_FRAMES */
 
 static void clear_marker(void)
 {
@@ -30,7 +32,7 @@ static void clear_marker(void)
 
 void loader_menu_frame(void)
 {
-    if (g_clear == SS_CLEAR_AT_FRAME)
+    if (g_clear & SS_CLEAR_AT_FRAME)
         clear_marker();
 }
 
@@ -40,8 +42,25 @@ static void __cdecl on_menu_up(RonEvent ev, void *game_object, void *user)
     (void)ev;
     (void)game_object;
     (void)user;
-    if (g_clear == SS_CLEAR_AT_POST_INIT)
+    if (g_clear & SS_CLEAR_AT_POST_INIT)
         clear_marker();
+}
+
+/* sim_frame: a match is running. A start through autostart.ini goes straight into a match and never
+   draws the menu, so the first match frame counts as good too. This callback (owner 0) runs before
+   the plugins' in each frame: at its second call the first frame has run with every plugin's hooks
+   and sim_frame callbacks. A crash while the match loads comes before any frame and keeps the marker. */
+static void __cdecl on_sim_frame(RonEvent ev, void *game_object, void *user)
+{
+    (void)ev;
+    (void)game_object;
+    (void)user;
+    if (g_cleared || !(g_clear & SS_CLEAR_AT_MATCH))
+        return;
+    if (++g_sim_frames >= SS_MATCH_FRAMES) {
+        log_line("loader", "a match is running: the start counts as good");
+        clear_marker();
+    }
 }
 
 static LoaderPlugin g_plugins[ORDER_MAX];
@@ -266,6 +285,7 @@ int loader_run(const LoaderConfig *cfg)
     g_safe = 0;
     g_clear = SS_CLEAR_AT_POST_INIT;
     g_cleared = 0;
+    g_sim_frames = 0;
     g_game = cfg->game;
     wcsncpy(g_game_dir, cfg->game.game_dir ? cfg->game.game_dir : L".", MAX_PATH - 1);
     g_game.game_dir = g_game_dir;
@@ -294,7 +314,8 @@ int loader_run(const LoaderConfig *cfg)
         prepare(i, &items[i]);
     g_count = n;
 
-    /* Safe start: the marker of a start that never reached the menu means no plugins this time. */
+    /* Safe start: the marker of a start that reached neither the menu nor a match means no plugins
+       this time. */
     wchar_t culprit[64];
     g_safe = ss_begin(g_plugins_dir, culprit, 64);
     if (g_safe) {
@@ -331,6 +352,7 @@ int loader_run(const LoaderConfig *cfg)
 
     hm_set_notify(api_notify);
     ev_register(0, RON_EV_POST_INIT, on_menu_up, NULL);
+    ev_register(0, RON_EV_SIM_FRAME, on_sim_frame, NULL);
     int loaded = 0;
     if (!g_safe) {
         for (int i = 0; i < n; i++) {
@@ -352,7 +374,8 @@ int loader_run(const LoaderConfig *cfg)
     int frame_hook = 0;
     if (cfg->install_game_hooks)
         log_line("loader", "menu hooks: %d of 6 installed", menu_install(g_game.delta, &frame_hook));
-    g_clear = ss_clear_point(cfg->install_game_hooks, frame_hook, ev_installed(RON_EV_POST_INIT));
+    g_clear = ss_clear_point(cfg->install_game_hooks, frame_hook, ev_installed(RON_EV_POST_INIT),
+                             ev_installed(RON_EV_SIM_FRAME));
     if (g_clear == SS_CLEAR_NOW) {
         log_line("loader", "no menu hook to tell that the menu is up: the start counts as good now");
         clear_marker();

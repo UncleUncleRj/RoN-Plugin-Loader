@@ -52,12 +52,12 @@ folder; both scripts take `-GameDir <path>`. While installed, the loader writes
 
 The version lives in one place, [src/common/version.h](../src/common/version.h):
 `LOADER_VERSION_MAJOR`, `LOADER_VERSION_MINOR`, `LOADER_VERSION_PATCH`, and the string
-`LOADER_VERSION_STRING` made from them (`"1.1.0"`). Everything else reads it from there:
+`LOADER_VERSION_STRING` made from them (`"1.1.1"`). Everything else reads it from there:
 
 - the DLL's version resource (`src/bootstrap/version.rc`: `FILEVERSION`, `PRODUCTVERSION` and the
   `FileVersion` / `ProductVersion` strings), which an installer reads to tell this `shfolder.dll`
   from another mod's and to replace an older one (design section 11);
-- the first line of `loader.log` (`[loader] RoN Plugin Loader 1.1.0`), so a player's log says which
+- the first line of `loader.log` (`[loader] RoN Plugin Loader 1.1.1`), so a player's log says which
   loader they run;
 - the release zip's name.
 
@@ -75,7 +75,7 @@ To make a release:
    installation steps (`release/installation.txt`) and the license (`LICENSE` as `LICENSE.txt`),
    and no example or test plugins. `./dist_build.ps1` writes the same zip without building the
    plugins or running the tests.
-3. Upload that zip as the release's one download, with a tag such as `v1.1.0`.
+3. Upload that zip as the release's one download, with a tag such as `v1.1.1`.
 
 ## Writing a plugin
 
@@ -138,7 +138,7 @@ Files the loader keeps in `<game>\plugins\`:
 |---|---|
 | `load-order.txt` | The order, top loads first; a leading `-` turns a plugin off |
 | `loader.log` | This start's log |
-| `.start-marker` | Written while plugins load, removed once the main menu is up. Found at start, it means the last start never reached the menu: that start loads no plugins (safe start) and the panel says so |
+| `.start-marker` | Written while plugins load, removed once the main menu is up or a match has run its first simulation frame (a start through `autostart.ini` goes straight into a match). Found at start, it means the last start reached neither: that start loads no plugins (safe start) and the panel says so |
 | `.cache\topmenu.xml` | The game's `topmenu.xml` with the Plugins button and panel added, written at every start and served to the game in place of its own |
 | `.cache\gen\<plugin>\` | Files plugins generate (`file_generate`), emptied at every start |
 

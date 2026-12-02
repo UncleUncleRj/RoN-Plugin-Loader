@@ -278,7 +278,18 @@ list into its own **Description** box, which also shows the plugin's exact file 
   names each plugin while it loads (my call: so the culprit can be named), and is removed once the
   main menu has drawn its first frame (so after every plugin's `post_init` callback and menu
   hooks; at `post_init` only when the panel's redraw hook could not be installed, and at once
-  when neither hook could). Found at start, it means the last start stopped early: the loader
+  when neither hook could). A running match counts as good too (owner's decision, 2026-12-01): a
+  start through `autostart.ini` (`USEAUTOSTART=1`) goes straight into a match and never draws the
+  main menu, so before 1.1.1 its marker stayed and the next start ran without plugins. Now the
+  marker also goes once a match's first simulation frame has run with every plugin's hooks and
+  `sim_frame` callbacks: the loader's own `sim_frame` callback runs first in each frame, so it
+  clears at its second call (when the `sim_frame` hook was installed; whichever of menu and match
+  comes first wins, once). `sim_frame` and not `match_built`: the match is built before its
+  loading finishes, so a crash later in the loading would leave no marker; a crash or hang while
+  the match loads still leaves it. A match left paused from its first frame (the profile's "Start
+  Game Paused") runs no simulation frame, so it counts only once it runs. A match is never the
+  only signal: with no menu hook the start still counts as good at once, or a start that stays
+  in the menus would never clear. Found at start, it means the last start stopped early: the loader
   reads the order and the ini files as usual but loads no plugin, logs why, and the panel says so
   at the top: "The last start did not reach the menu, so this start runs without plugins. Turn off
   the plugin that stopped it, then Apply and Restart." The plugin named in the marker is tagged
