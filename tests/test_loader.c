@@ -237,6 +237,41 @@ TEST(run_normal_after_menu)
     CHECK_EQ(loader_safe_start(), 0);
 }
 
+/* An autostart start: no menu frame, straight into a match. match_built alone does not clear the
+   marker, nor does the first sim_frame call (the loader's callback runs before the plugins' for that
+   frame); the second does, and the next start loads plugins. */
+TEST(run_normal_after_match)
+{
+    wchar_t dir[MAX_PATH];
+    make_game(dir);
+    run(dir, RON_EXE_STOCK);
+    char text[64] = "";
+    ev_match_built((void *)0x1234);
+    read_file(dir, L"plugins\\.start-marker", text, sizeof text);
+    CHECK_STR(text, "loaded\r\n");
+    ev_fire(RON_EV_SIM_FRAME, (void *)0x5678);
+    text[0] = 0;
+    read_file(dir, L"plugins\\.start-marker", text, sizeof text);
+    CHECK_STR(text, "loaded\r\n");
+    ev_fire(RON_EV_SIM_FRAME, (void *)0x5678);
+    CHECK_EQ(read_file(dir, L"plugins\\.start-marker", text, sizeof text), 0);
+    ev_fire(RON_EV_SIM_FRAME, (void *)0x5678);  /* later frames change nothing */
+    CHECK_EQ(run(dir, RON_EXE_STOCK), 1);
+    CHECK_EQ(loader_safe_start(), 0);
+}
+
+/* A start that stopped while its match loaded (match_built, no frame) leaves the marker: the next
+   start is a safe one. */
+TEST(run_safe_start_after_match_load_stop)
+{
+    wchar_t dir[MAX_PATH];
+    make_game(dir);
+    run(dir, RON_EXE_STOCK);
+    ev_match_built((void *)0x1234);
+    CHECK_EQ(run(dir, RON_EXE_STOCK), 0);
+    CHECK_EQ(loader_safe_start(), 1);
+}
+
 TEST(run_marker_after_loading)
 {
     wchar_t dir[MAX_PATH];

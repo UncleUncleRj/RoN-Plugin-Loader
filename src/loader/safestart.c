@@ -65,11 +65,12 @@ void ss_menu_reached(void)
         DeleteFileW(g_path);
 }
 
-SsClear ss_clear_point(int game_hooks, int frame_hook, int post_init_hook)
+SsClear ss_clear_point(int game_hooks, int frame_hook, int post_init_hook, int sim_frame_hook)
 {
     if (!game_hooks)
-        return SS_CLEAR_AT_POST_INIT;
-    if (frame_hook)
-        return SS_CLEAR_AT_FRAME;
-    return post_init_hook ? SS_CLEAR_AT_POST_INIT : SS_CLEAR_NOW;
+        return SS_CLEAR_AT_POST_INIT | SS_CLEAR_AT_MATCH;
+    SsClear menu = frame_hook ? SS_CLEAR_AT_FRAME : post_init_hook ? SS_CLEAR_AT_POST_INIT : SS_CLEAR_NOW;
+    if (menu == SS_CLEAR_NOW)
+        return SS_CLEAR_NOW;
+    return menu | (sim_frame_hook ? SS_CLEAR_AT_MATCH : 0);
 }

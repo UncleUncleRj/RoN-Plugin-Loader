@@ -121,10 +121,22 @@ TEST(ss_unwritable_dir_is_normal)
    for good). Without game hooks (tests, tools) post_init is fired by hand. */
 TEST(ss_clear_point_choices)
 {
-    CHECK_EQ(ss_clear_point(0, 0, 0), SS_CLEAR_AT_POST_INIT);
-    CHECK_EQ(ss_clear_point(0, 1, 1), SS_CLEAR_AT_POST_INIT);
-    CHECK_EQ(ss_clear_point(1, 1, 1), SS_CLEAR_AT_FRAME);
-    CHECK_EQ(ss_clear_point(1, 1, 0), SS_CLEAR_AT_FRAME);
-    CHECK_EQ(ss_clear_point(1, 0, 1), SS_CLEAR_AT_POST_INIT);
-    CHECK_EQ(ss_clear_point(1, 0, 0), SS_CLEAR_NOW);
+    CHECK_EQ(ss_clear_point(0, 0, 0, 0), SS_CLEAR_AT_POST_INIT | SS_CLEAR_AT_MATCH);
+    CHECK_EQ(ss_clear_point(0, 1, 1, 1), SS_CLEAR_AT_POST_INIT | SS_CLEAR_AT_MATCH);
+    CHECK_EQ(ss_clear_point(1, 1, 1, 0), SS_CLEAR_AT_FRAME);
+    CHECK_EQ(ss_clear_point(1, 1, 0, 0), SS_CLEAR_AT_FRAME);
+    CHECK_EQ(ss_clear_point(1, 0, 1, 0), SS_CLEAR_AT_POST_INIT);
+    CHECK_EQ(ss_clear_point(1, 0, 0, 0), SS_CLEAR_NOW);
+}
+
+/* A start through autostart.ini goes straight into a match and never draws the menu: a running match
+   counts as good too, beside the menu, when the sim_frame hook took. Never as the only way out: with
+   no menu signal the start still counts as good at once. */
+TEST(ss_clear_point_match)
+{
+    CHECK_EQ(ss_clear_point(1, 1, 1, 1), SS_CLEAR_AT_FRAME | SS_CLEAR_AT_MATCH);
+    CHECK_EQ(ss_clear_point(1, 1, 0, 1), SS_CLEAR_AT_FRAME | SS_CLEAR_AT_MATCH);
+    CHECK_EQ(ss_clear_point(1, 0, 1, 1), SS_CLEAR_AT_POST_INIT | SS_CLEAR_AT_MATCH);
+    CHECK_EQ(ss_clear_point(1, 0, 0, 1), SS_CLEAR_NOW);
+    CHECK(SS_MATCH_FRAMES >= 2);  /* the loader's callback runs first: one more call than the frame */
 }
