@@ -178,15 +178,18 @@ static int folder_ok(const char *f)
     return f[0] && !strpbrk(f, "\\/:*?\"<>|") && strcmp(f, ".") != 0 && strcmp(f, "..") != 0;
 }
 
-/* The game that asked for this start through its own restart is the parent and is still closing:
-   the files it held are free once it is gone. Waits only for a parent that is the same exe. */
-static void wait_for_restarting_game(void)
+/* The process that started this one is still closing when it is the game that restarted (Apply and
+   Restart) or the game's launcher (which ends once the game runs): the files it holds, its own exe
+   included, are free once it is gone. Waits only for a parent whose exe is inside the game folder,
+   so Steam or a tool that starts the game is never waited for. */
+static void wait_for_parent_in_game_folder(void)
 {
-    wchar_t me[MAX_PATH];
-    DWORD n = GetModuleFileNameW(NULL, me, MAX_PATH);
-    if (!n || n >= MAX_PATH)
+    wchar_t dir[MAX_PATH];
+    DWORD n = GetModuleFileNameW(NULL, dir, MAX_PATH);
+    wchar_t *slash = n && n < MAX_PATH ? wcsrchr(dir, L'\\') : NULL;
+    if (!slash)
         return;
-    const wchar_t *base = wcsrchr(me, L'\\') ? wcsrchr(me, L'\\') + 1 : me;
+    slash[1] = 0;  /* the game folder, with its backslash */
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE)
         return;
@@ -196,20 +199,22 @@ static void wait_for_restarting_game(void)
     for (BOOL ok = Process32FirstW(snap, &pe); ok && !parent; ok = Process32NextW(snap, &pe))
         if (pe.th32ProcessID == self)
             parent = pe.th32ParentProcessID;
-    int same = 0;
-    pe.dwSize = sizeof pe;
-    for (BOOL ok = Process32FirstW(snap, &pe); ok && parent && !same; ok = Process32NextW(snap, &pe))
-        if (pe.th32ProcessID == parent)
-            same = CompareStringOrdinal(pe.szExeFile, -1, base, -1, TRUE) == CSTR_EQUAL;
     CloseHandle(snap);
-    if (!same)
-        return;
-    HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, parent);
+    HANDLE h = parent ? OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, parent) : NULL;
     if (!h)
         return;
-    log_line("loader", "scripts: waiting for the game that restarted to close");
-    if (WaitForSingleObject(h, RESTART_WAIT_MS) == WAIT_TIMEOUT)
-        log_line("loader", "scripts: it is still open after %d s; running them anyway", RESTART_WAIT_MS / 1000);
+    wchar_t exe[MAX_PATH];
+    DWORD len = MAX_PATH;
+    size_t dl = wcslen(dir);
+    if (QueryFullProcessImageNameW(h, 0, exe, &len) && len > dl &&
+        CompareStringOrdinal(exe, (int)dl, dir, (int)dl, TRUE) == CSTR_EQUAL) {
+        char name[MAX_PATH];
+        if (WideCharToMultiByte(CP_UTF8, 0, exe + dl, -1, name, sizeof name, NULL, NULL) <= 0)
+            name[0] = 0;
+        log_line("loader", "scripts: waiting for %s, which started this game, to close", name);
+        if (WaitForSingleObject(h, RESTART_WAIT_MS) == WAIT_TIMEOUT)
+            log_line("loader", "scripts: it is still open after %d s; running them anyway", RESTART_WAIT_MS / 1000);
+    }
     CloseHandle(h);
 }
 
@@ -486,7 +491,7 @@ int scripts_settle(const wchar_t *plugins_dir, ScriptItem *items, int n, unsigne
     if (!jobs)
         return 0;
 
-    wait_for_restarting_game();
+    wait_for_parent_in_game_folder();
     /* uninstalls first: what a plugin turned off put in place is gone before another's install */
     for (int i = 0; i < n; i++) {
         ScriptItem *it = &items[i];

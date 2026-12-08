@@ -130,7 +130,9 @@ running them. The loader runs them, never the player.
 
 **When they run.** At the start of the game, before any plugin loads (so no plugin file is held
 open). Apply and Restart starts the game again, so a plugin ticked or unticked on the panel has its
-script run as the game comes back; the loader first waits for the closing game to be gone.
+script run as the game comes back. The loader first waits (up to 15 s) for the program that started
+the game to close when it is in the game folder (the game that restarted, or the game's launcher),
+so a script may replace the launcher's exe.
 
 | The plugin | Runs |
 |---|---|

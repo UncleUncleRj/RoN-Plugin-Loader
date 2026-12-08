@@ -154,8 +154,11 @@ in the scripts; the loader has no trigger of its own for them.
 - **Where they run** (my call): at the start, after the load order is settled and before any plugin
   loads (`src/loader/scripts.c`). Apply and Restart ends the process and the game starts a new one,
   so that start is "before the game comes back": no plugin DLL is loaded, and the loader first waits
-  (up to 15 s) for a parent process that is the same exe, the game that restarted, to close. The
-  same rule covers a hand-edited `load-order.txt`, a newly copied plugin and a deleted one.
+  (up to 15 s) for its parent process to close when the parent's exe is inside the game folder: the
+  game that restarted, or the game's launcher (`patriots.exe`, or RON Revived's copy of it), which
+  ends once the game runs. Without that, a script replacing `patriots.exe` would race the launcher
+  still running from it. Steam or a tool outside the game folder is never waited for. The same rule
+  covers a hand-edited `load-order.txt`, a newly copied plugin and a deleted one.
 - **State**: `plugins\.cache\scripts\<id>\installed.txt` (version, Folder) marks an installed
   plugin; the install keeps a copy of `uninstall.rbat` there, so a plugin whose DLL and folder are
   deleted is still uninstalled. Rules: ticked and not installed, or installed with another

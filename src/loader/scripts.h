@@ -2,7 +2,8 @@
  * Install and uninstall scripts (design section 5, "Install and uninstall scripts"). A plugin's Folder may hold install.rbat and
  * uninstall.rbat: batch files (a name cmd does not run on a double click) that the loader runs when
  * the plugin is turned on or off, at the start that follows (Apply and Restart starts it), before
- * any plugin loads and so before the game holds any plugin file.
+ * any plugin loads and so before the game holds any plugin file, and after the program that started
+ * the game (the restarting game or the launcher) has closed when it runs from the game folder.
  *
  *  - install.rbat runs for a ticked plugin that is not installed yet (a new one too: a plugin put in
  *    the folder is ticked), and again when its Version changes. Exit code 0 = installed; anything
