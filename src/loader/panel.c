@@ -29,6 +29,8 @@ void panel_init(Panel *p, const LoaderPlugin *plugins, int n, const int *hooks, 
         snprintf(r->author, sizeof r->author, "%s", lp->m.author);
         snprintf(r->description, sizeof r->description, "%s", lp->m.description);
         snprintf(r->reason, sizeof r->reason, "%s", lp->reason);
+        snprintf(r->script_note, sizeof r->script_note, "%s", lp->script_note);
+        r->has_scripts = lp->has_scripts;
         r->enabled = lp->enabled;
         r->is_new = lp->is_new;
         r->failed = lp->enabled && lp->reason[0];
@@ -167,10 +169,12 @@ int panel_description(const Panel *p, PanelLine out[PANEL_DESC_LINES], int wrap_
     char file[100];
     if (WideCharToMultiByte(CP_UTF8, 0, r->id, -1, file, sizeof file, NULL, NULL) <= 0)
         file[0] = 0;
-    line(&out[n++], PANEL_TONE_DIM, "File: %s.dll%s", file, "");
+    line(&out[n++], PANEL_TONE_DIM, "File: %s.dll%s", file, r->has_scripts ? ", with install scripts" : "");
     char hooks[80];
     if (r->failed)
         line(&out[n++], PANEL_TONE_BAD, "Failed: %s%s", r->reason, "");
+    else if (r->script_note[0])
+        line(&out[n++], PANEL_TONE_BAD, "%s%s", r->script_note, "");
     else if (!r->enabled)
         line(&out[n++], PANEL_TONE_DIM, "%s%s", "Turned off.", "");
     else if (p->safe_start && !r->loaded)
@@ -273,8 +277,17 @@ const char *panel_notice(const Panel *p)
     if (p->safe_start)
         return "The last start did not reach the menu, so this start runs without plugins. "
                "Turn off the plugin that stopped it, then Apply and Restart.";
-    if (panel_changed(p))
+    if (panel_changed(p)) {
+        for (int i = 0; i < p->n; i++) {
+            if (!p->rows[i].has_scripts)
+                continue;
+            for (int j = 0; j < p->n; j++)
+                if (wcscmp(p->start_ids[j], p->rows[i].id) == 0 && !p->start_enabled[j] != !p->rows[i].enabled)
+                    return "Not applied yet. Apply and Restart to use this list. Plugins you turned on or off "
+                           "run their install or uninstall script as the game restarts.";
+        }
         return "Not applied yet. Apply and Restart to use this list.";
+    }
     return NULL;
 }
 

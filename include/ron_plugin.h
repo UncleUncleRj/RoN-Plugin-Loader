@@ -41,6 +41,14 @@
  *    Main::init_menus are called with no arguments. Check the function's first instructions and a
  *    caller before writing a detour in C; a C detour keeps no register for the code after it.
  *  - C and C++ plugins alike: the header gives RonPluginMain C linkage and every call __cdecl.
+ *
+ * Install and uninstall scripts (minor 2, no new functions): the plugin's Folder may hold
+ * install.rbat and uninstall.rbat, batch files the loader runs before any plugin loads, in the
+ * plugin's folder (relative paths; the game folder is ..\..). install.rbat runs when the plugin is
+ * turned on (a new plugin is on) and when its Version changes; uninstall.rbat when it is turned off
+ * or its DLL is gone. Exit code 0 = done. A failed install turns the plugin off; a failed uninstall
+ * leaves it on. plugins\.keep\<Folder>\ (..\.keep\<Folder>) is kept across updates for backups.
+ * Details and the antivirus rules: docs/developers.md, "Install and uninstall scripts".
  */
 #ifndef RON_PLUGIN_H
 #define RON_PLUGIN_H
@@ -56,7 +64,8 @@ extern "C" {
 #endif
 
 #define RON_API_MAJOR 1
-#define RON_API_MINOR 1   /* 1: files (file_use, file_folder, file_generate, file_path) and RON_EV_LIBRARY */
+#define RON_API_MINOR 2   /* 1: files (file_use, file_folder, file_generate, file_path) and RON_EV_LIBRARY;
+                             2: install.rbat and uninstall.rbat (above) */
 
 typedef struct RonPlugin RonPlugin;   /* opaque, one per plugin */
 

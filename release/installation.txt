@@ -22,7 +22,9 @@ Tools & Extras > Plugins.
 Update: replace shfolder.dll in the game folder with the new one. Your plugins
 and their order stay as they are.
 
-Uninstall: delete shfolder.dll from the game folder. To remove your plugins as
+Uninstall: first switch off every plugin "with install scripts" in
+Tools & Extras > Plugins and click Apply and Restart, so they put back what they
+changed. Then delete shfolder.dll from the game folder. To remove your plugins as
 well, delete the "plugins" folder.
 
 The loader is under the Mozilla Public License 2.0 (LICENSE.txt).

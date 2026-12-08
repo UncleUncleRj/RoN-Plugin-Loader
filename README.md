@@ -46,6 +46,10 @@ loader switches itself off (the game then runs without plugins) until a matching
    ```
 2. Start the game. A new plugin is switched on and goes to the bottom of the list.
 
+Some plugins come with an install script, for files they have to put outside their own folder (the
+plugin's description says "with install scripts"). It runs by itself when the plugin is switched on
+or off: a small black window shows for a moment while the game starts, then closes.
+
 ## Choose your plugins and their order
 
 Main menu → **Tools & Extras → Plugins**.
@@ -75,8 +79,9 @@ names the loader's version).
 
 ## Uninstall
 
-Delete `shfolder.dll` from the game folder; the next start loads no plugins and the Plugins button
-is gone. To remove your plugins as well, delete the `plugins` folder.
+First switch off every plugin that has install scripts (Apply and Restart), so they can put back
+what they changed. Then delete `shfolder.dll` from the game folder; the next start loads no plugins
+and the Plugins button is gone. To remove your plugins as well, delete the `plugins` folder.
 
 ## For plugin makers and developers
 

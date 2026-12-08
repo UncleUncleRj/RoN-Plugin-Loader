@@ -15,12 +15,15 @@ typedef struct LoaderPlugin {
     int enabled, is_new;
     LpState state;
     char reason[128];     /* why it failed */
+    int has_scripts;      /* its Folder holds install.rbat (scripts.h) */
+    char script_note[96]; /* a script that failed this start, or one antivirus programs may flag */
 } LoaderPlugin;
 
 typedef struct LoaderConfig {
     RonGameInfo game;
     int install_game_hooks;
     int install_file_hooks;   /* tests: the KernelBase file hooks without the game's */
+    int script_window;        /* install and uninstall scripts in a console window (the game; not tests) */
 } LoaderConfig;
 
 int loader_run(const LoaderConfig *cfg);   /* returns the number of plugins loaded */
