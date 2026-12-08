@@ -12,6 +12,7 @@
 #include "loader/files.h"
 #include "loader/files_win32.h"
 #include "loader/files_game.h"
+#include "loader/scripts.h"
 #include "common/identity.h"
 #include "common/version.h"
 
@@ -134,6 +135,21 @@ static char *read_whole(const wchar_t *path, size_t *len)
     return buf;
 }
 
+static void write_order(const OrderItem *items, int n)
+{
+    static char text[ORDER_MAX * 200 + 256];
+    size_t tl = order_serialize(items, n, text, sizeof text);
+    wchar_t path[MAX_PATH];
+    _snwprintf(path, MAX_PATH, L"%ls\\load-order.txt", g_plugins_dir);
+    FILE *f = tl ? _wfopen(path, L"wb") : NULL;
+    if (f) {
+        fwrite(text, 1, tl, f);
+        fclose(f);
+    } else {
+        log_line("loader", "could not write load-order.txt");
+    }
+}
+
 /* Settles the load order and writes load-order.txt when its text changes. */
 static int settle_order(OrderItem *items)
 {
@@ -151,15 +167,8 @@ static int settle_order(OrderItem *items)
         log_line("loader", "%d listed plugins no longer present", dropped);
     static char text[ORDER_MAX * 200 + 256];
     size_t tl = order_serialize(items, n, text, sizeof text);
-    if (tl && (!old || len != tl || memcmp(old, text, tl) != 0)) {
-        FILE *f = _wfopen(path, L"wb");
-        if (f) {
-            fwrite(text, 1, tl, f);
-            fclose(f);
-        } else {
-            log_line("loader", "could not write load-order.txt");
-        }
-    }
+    if (tl && (!old || len != tl || memcmp(old, text, tl) != 0))
+        write_order(items, n);
     free(old);
     return n;
 }
@@ -228,6 +237,34 @@ static void prepare(int i, const OrderItem *item)
             return;
         }
     }
+}
+
+/* Install and uninstall scripts (scripts.h), before any plugin loads. A script that changes a
+   plugin's on/off state re-reads that plugin and rewrites load-order.txt. */
+static void settle_scripts(OrderItem *items, int n, int window)
+{
+    static ScriptItem si[ORDER_MAX];
+    for (int i = 0; i < n; i++) {
+        memset(&si[i], 0, sizeof si[i]);
+        si[i].id = g_plugins[i].id;
+        si[i].name = g_plugins[i].m.name;
+        si[i].version = g_plugins[i].m.version;
+        /* no scripts for a plugin whose Folder failed (missing, or another plugin's) */
+        si[i].folder = g_plugins[i].m.folder_bad || g_plugins[i].reason[0] ? "" : g_plugins[i].m.folder;
+        si[i].enabled = items[i].enabled;
+    }
+    int flips = scripts_settle(g_plugins_dir, si, n, SCRIPT_TIMEOUT_MS, window);
+    for (int i = 0; i < n; i++) {
+        if (!si[i].enabled != !items[i].enabled) {
+            items[i].enabled = si[i].enabled;
+            prepare(i, &items[i]);
+            log_line("loader", "%s is now %s", g_plugins[i].m.name, items[i].enabled ? "on" : "off");
+        }
+        g_plugins[i].has_scripts = si[i].has_install;
+        snprintf(g_plugins[i].script_note, sizeof g_plugins[i].script_note, "%s", si[i].note);
+    }
+    if (flips)
+        write_order(items, n);
 }
 
 static int load_plugin(int i)
@@ -331,6 +368,9 @@ int loader_run(const LoaderConfig *cfg)
             log_line("loader", "the last start did not reach the menu: no plugins this start");
         }
     }
+    /* in a safe start nothing is installed or uninstalled either: the list stays as the player left it */
+    if (!g_safe)
+        settle_scripts(items, n, cfg->script_window);
 
     _snwprintf(path, MAX_PATH, L"%ls\\sbl\\rise_z.map", g_game_dir);
     LARGE_INTEGER f, t0, t1;
@@ -404,6 +444,7 @@ void loader_start(void)
     cfg.game.delta = identity_delta(image);
     cfg.game.game_dir = dir;
     cfg.install_game_hooks = 1;
+    cfg.script_window = 1;
     loader_run(&cfg);
 }
 

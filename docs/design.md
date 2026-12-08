@@ -142,6 +142,44 @@ the modder ships already filled with the plugin's files in the base game's layou
   itself, `ModSteamWorkshop::SubscribeModNow`), never by download. A plugin may load further DLLs
   itself, for example from its own folder.
 
+### Install and uninstall scripts (API 1.2)
+
+User decision (2026-12-08): a plugin may ship `install.rbat` and `uninstall.rbat` in its `Folder`,
+batch files the loader runs when the plugin is turned on or off, "before the game restarts". They
+do what code inside the game can't do safely: move or replace files outside the plugin's folder
+(RON Revived swaps the game's launcher), download files, make backups. `.rbat` so a double click
+does nothing; the loader hands `cmd` a copy named `.cmd`. Update checks are whatever an author puts
+in the scripts; the loader has no trigger of its own for them.
+
+- **Where they run** (my call): at the start, after the load order is settled and before any plugin
+  loads (`src/loader/scripts.c`). Apply and Restart ends the process and the game starts a new one,
+  so that start is "before the game comes back": no plugin DLL is loaded, and the loader first waits
+  (up to 15 s) for a parent process that is the same exe, the game that restarted, to close. The
+  same rule covers a hand-edited `load-order.txt`, a newly copied plugin and a deleted one.
+- **State**: `plugins\.cache\scripts\<id>\installed.txt` (version, Folder) marks an installed
+  plugin; the install keeps a copy of `uninstall.rbat` there, so a plugin whose DLL and folder are
+  deleted is still uninstalled. Rules: ticked and not installed, or installed with another
+  `Version` → install; installed and unticked, or its DLL gone → uninstall. A plugin whose Folder
+  failed (missing, another plugin's) runs nothing. A safe start runs nothing.
+- **Outcome** (my call): exit code 0 = done. A failed install runs the uninstall script to undo it
+  and turns the plugin off; a failed uninstall ticks the plugin again. The list always shows what
+  is installed, and nothing is retried in a loop. The panel shows the failure; the output is in
+  `loader.log`.
+- **How**: `%SystemRoot%\System32\cmd.exe /d /s /c "...& "<copy>.cmd" <nul >"<log>" 2>&1"`, in
+  the plugin's own folder (relative paths; re-created empty for an uninstall after a deletion),
+  from a CRLF copy without a BOM, with no input (`pause` and `set /p` return), in its own console
+  window titled with the plugin's name (not hidden: hidden consoles that download are a malware
+  sign), in a job so the 5-minute timeout ends everything the script started (a finished script's
+  children are left alone). `RON_VERSION` and `RON_OLD_VERSION` are set.
+- **Backups**: `plugins\.keep\<Folder>\`, made before every run, never deleted by the loader, so a
+  backup survives a player replacing the plugin's folder in an update (the trap that lost RON
+  Revived's saved launcher before scripts existed).
+- **Antivirus** (user rules, 2026-12-08): visible window, copies in `plugins\.cache`, not `%TEMP%`;
+  authors download with `curl.exe` and check hashes; the loader warns in the log and on the panel
+  about commands antivirus programs flag (`certutil -urlcache`, `bitsadmin`, encoded or
+  policy-bypassing PowerShell, `IEX`, ...). Code-signing the loader would help further but costs
+  money; to be decided. Test with real-time protection on.
+
 ## 6. Plugin API
 
 One export, for example `RonPluginMain(const RonApi *api, RonPluginInfo *out)`, called once at

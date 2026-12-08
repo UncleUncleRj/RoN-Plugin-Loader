@@ -304,3 +304,39 @@ TEST(run_serves_the_plugins_folder)
     CHECK_EQ(fs_use(1, L"data\\h.xml", p), RON_E_STATE);
     fs_reset();
 }
+
+TEST(run_install_script_before_loading)
+{
+    wchar_t dir[MAX_PATH];
+    make_game(dir);
+    write_file(dir, L"plugins\\GoodFiles\\install.rbat", "@echo off\necho hello from Good\n>>..\\..\\runs.txt echo run %RON_VERSION%\nexit /b 0\n");
+    CHECK_EQ(run(dir, RON_EXE_STOCK), 1);
+    static char buf[16384];
+    read_file(dir, L"runs.txt", buf, sizeof buf);
+    CHECK_STR(buf, "run 1.0\r\n");  /* once: Twin shares GoodFiles but failed its Folder check */
+    const LoaderPlugin *good = find(L"Good");
+    CHECK(good && good->state == LP_LOADED && good->has_scripts);
+    read_file(dir, L"plugins\\loader.log", buf, sizeof buf);
+    const char *ran = strstr(buf, "Good: running its install script");
+    const char *loaded = strstr(buf, "plugin Good 1.0 loaded");
+    CHECK(ran && loaded && ran < loaded);
+    CHECK(strstr(buf, "[Good] install script: hello from Good\r\n") != NULL);  /* its output */
+    ev_fire(RON_EV_POST_INIT, NULL);
+    run(dir, RON_EXE_STOCK);
+    read_file(dir, L"runs.txt", buf, sizeof buf);
+    CHECK_STR(buf, "run 1.0\r\n");  /* installed: not again */
+}
+
+TEST(run_failed_install_turns_off)
+{
+    wchar_t dir[MAX_PATH];
+    make_game(dir);
+    write_file(dir, L"plugins\\GoodFiles\\install.rbat", "@echo off\necho cannot\nexit /b 3\n");
+    CHECK_EQ(run(dir, RON_EXE_STOCK), 0);
+    const LoaderPlugin *good = find(L"Good");
+    CHECK(good && good->state == LP_DISABLED && !good->enabled);
+    CHECK(good && strstr(good->script_note, "Install script failed (exit 3)") != NULL);
+    static char buf[4096];
+    read_file(dir, L"plugins\\load-order.txt", buf, sizeof buf);
+    CHECK(strstr(buf, "\r\n-Good\r\n") != NULL);
+}

@@ -10,12 +10,12 @@
 #define RON_LOADER_VERSION_H
 
 #define LOADER_VERSION_MAJOR 1
-#define LOADER_VERSION_MINOR 1
-#define LOADER_VERSION_PATCH 1
+#define LOADER_VERSION_MINOR 2
+#define LOADER_VERSION_PATCH 0
 
 #define LOADER_STR_(x) #x
 #define LOADER_STR(x) LOADER_STR_(x)
-/* "1.1.1": one string literal, since the resource compiler does not join adjacent ones */
+/* "1.2.0": one string literal, since the resource compiler does not join adjacent ones */
 #define LOADER_VERSION_STRING LOADER_STR(LOADER_VERSION_MAJOR.LOADER_VERSION_MINOR.LOADER_VERSION_PATCH)
 
 #endif

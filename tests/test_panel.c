@@ -363,3 +363,23 @@ TEST(panel_description_wraps_to_width)
     size_t n = strlen(l[3].text);
     CHECK(n >= 3 && strcmp(l[3].text + n - 3, "...") == 0);
 }
+
+TEST(panel_scripts_lines_and_notice)
+{
+    plugin(0, L"A", "", "", 0, LP_DISABLED, "");
+    g_pl[0].has_scripts = 1;
+    strcpy(g_pl[0].script_note, "Install script failed (exit 2), so it was turned off.");
+    plugin(1, L"B", "", "", 1, LP_LOADED, "");
+    panel_init(&g_p, g_pl, 2, g_hooks, 0);
+    PanelLine l[PANEL_DESC_LINES];
+    panel_select(&g_p, 0);
+    int n = panel_description(&g_p, l, PANEL_WRAP);
+    CHECK_STR(l[n - 2].text, "File: A.dll, with install scripts");
+    CHECK_STR(l[n - 1].text, "Install script failed (exit 2), so it was turned off.");
+    CHECK_EQ(l[n - 1].tone, PANEL_TONE_BAD);
+    panel_toggle(&g_p, 1);  /* B has no scripts: the plain notice */
+    CHECK_STR(panel_notice(&g_p), "Not applied yet. Apply and Restart to use this list.");
+    panel_toggle(&g_p, 1);
+    panel_toggle(&g_p, 0);  /* A has: the notice says its script runs */
+    CHECK(strstr(panel_notice(&g_p), "run their install or uninstall script as the game restarts") != NULL);
+}

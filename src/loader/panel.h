@@ -22,8 +22,8 @@
 
 typedef struct PanelRow {
     wchar_t id[64];
-    char name[64], version[32], author[64], description[256], reason[128];
-    int enabled, is_new, failed, loaded, hooks, files;
+    char name[64], version[32], author[64], description[256], reason[128], script_note[96];
+    int enabled, is_new, failed, loaded, hooks, files, has_scripts;
 } PanelRow;
 
 typedef struct Panel {
