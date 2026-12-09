@@ -27,6 +27,9 @@ void ev_game_closed(void *game);
 /* A library the game loaded (d3dgl.dll, dssl.dll): RON_EV_LIBRARY once per module, with the hook
    manager open for addresses inside it while the callbacks run. */
 void ev_library_loaded(void *module);
+/* Keeps d3d11.dll loaded until the process ends; called once the renderer (d3dgl.dll) is loaded.
+   Returns 1 when it is pinned (now or before), 0 when d3d11.dll is not loaded. */
+int ev_pin_d3d11(void);
 
 /* Installs the loader's own (owner 0) hooks on the eight game functions and call sites; returns how many succeeded.
    A failed hook is logged and leaves its event silent. */
