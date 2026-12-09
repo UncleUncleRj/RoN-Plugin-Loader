@@ -216,6 +216,16 @@ function pointers (no C++ ABI across the boundary). Version 1 provides:
 
 Events fire in load order. Plugins must not call engine code from their own threads.
 
+The `library` hook on `GraphSys::init_system` also pins `d3d11.dll` (1.2.1, with or without
+plugins): at shut-down the game frees `d3dgl.dll` (`bighuge_close`), the only module that imports
+`d3d11.dll`, which unmaps `d3d11.dll` while the graphics driver's threads still run; a thread still
+inside it crashed the game on its way out (an access violation, then "invalid exception handler").
+`d3dgl.dll` imports `d3d11.dll` directly (no delay load), so it is loaded when the hook runs, and
+pinning it by name holds the copy the game uses, a wrapper in the game folder included. The pin
+lasts until the process ends and keeps `dxgi.dll`, which `d3d11.dll` imports, loaded too. Checked
+2026-12-09 with an unload probe on `LdrUnloadDll`: without the pin `d3d11.dll` is gone after
+`d3dgl.dll`'s unload, with it `d3d11.dll` stays mapped to the end.
+
 ## 7. Shared hooks
 
 All code patching goes through the loader, which keeps one record per patched address:

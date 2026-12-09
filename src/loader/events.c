@@ -196,9 +196,30 @@ void ev_library_loaded(void *module)
     hm_window(0, 0);
 }
 
+/* At shut-down the game frees d3dgl.dll (bighuge_close), the only module that imports d3d11.dll, so
+   d3d11.dll is unmapped while the graphics driver's threads still run; one still in d3d11.dll then
+   crashes the game on its way out (an access violation, then "invalid exception handler"). d3dgl.dll
+   imports d3d11.dll directly (no delay load), so it is loaded once GraphSys::init_system has loaded
+   d3dgl.dll, and the name finds the copy the game uses, a wrapper in the game folder included. A pin
+   lasts until the process ends and keeps d3d11.dll's own imports (dxgi.dll) loaded with it. */
+int ev_pin_d3d11(void)
+{
+    static int s_pinned;
+    HMODULE m;
+    if (s_pinned)
+        return 1;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"d3d11.dll", &m))
+        return 0;
+    s_pinned = 1;
+    log_line("loader", "d3d11.dll pinned: it stays loaded until the game exits");
+    return 1;
+}
+
 static void *__fastcall d_graph_init(void *ecx, void *edx)
 {
     void *r = o_graph_init(ecx, edx);
+    if (*(void **)(GRAPHSYS_DLL + g_delta) && !ev_pin_d3d11())
+        log_line("loader", "d3d11.dll not loaded with the renderer: not pinned");
     ev_library_loaded(*(void **)(GRAPHSYS_DLL + g_delta));
     return r;
 }

@@ -1,3 +1,4 @@
+#include <windows.h>
 #include <string.h>
 #include "check.h"
 #include "loader/events.h"
@@ -158,4 +159,18 @@ TEST(register_during_fire_keeps_order)
     ev_fire(RON_EV_PRE_INIT, NULL);
     CHECK_STR(g_seq, "ab");
     ev_reset();
+}
+
+/* d3d11.dll stays loaded after its last FreeLibrary once pinned; with it not loaded there is nothing
+   to pin. */
+TEST(pin_d3d11_outlasts_free)
+{
+    if (!GetModuleHandleW(L"d3d11.dll"))
+        CHECK_EQ(ev_pin_d3d11(), 0);
+    HMODULE m = LoadLibraryW(L"d3d11.dll");
+    CHECK(m != NULL);
+    CHECK_EQ(ev_pin_d3d11(), 1);
+    FreeLibrary(m);
+    CHECK(GetModuleHandleW(L"d3d11.dll") == m);
+    CHECK_EQ(ev_pin_d3d11(), 1);  /* again: still pinned, nothing more to do */
 }

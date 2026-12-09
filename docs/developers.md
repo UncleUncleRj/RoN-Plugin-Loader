@@ -119,7 +119,9 @@ writes go where the game aims them. With no plugin serving files the hooks are n
 
 `RON_EV_LIBRARY` (API 1.1) fires once each for the renderer (`d3dgl.dll`) and the sound library
 (`dssl.dll`) right after the game loads them, with the hook calls open for addresses inside that
-library while the callbacks run.
+library while the callbacks run. With the renderer the loader also pins `d3d11.dll` until the game
+exits (1.2.1; `loader.log`: `d3d11.dll pinned`), because the game's shut-down otherwise unloads it
+while the graphics driver still runs code in it (design.md section 6).
 
 ## Install and uninstall scripts
 
